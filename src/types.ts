@@ -1,5 +1,3 @@
-import type { Timestamp } from 'firebase/firestore';
-
 export const SPARE_PART_STATUSES = [
   'Pendiente',
   'Cotizando',
@@ -10,11 +8,6 @@ export const SPARE_PART_STATUSES = [
 ] as const;
 
 export type SparePartStatus = (typeof SPARE_PART_STATUSES)[number];
-
-export const TERMINAL_SPARE_PART_STATUSES: readonly SparePartStatus[] = [
-  'Entregada',
-  'Cancelada',
-];
 
 export const SERVICE_TYPES = ['Mecánica', 'Eléctrica', 'General'] as const;
 export type ServiceType = (typeof SERVICE_TYPES)[number];
@@ -31,11 +24,6 @@ export const SERVICE_STATUSES = [
 
 export type ServiceStatus = (typeof SERVICE_STATUSES)[number];
 
-export const TERMINAL_SERVICE_STATUSES: readonly ServiceStatus[] = [
-  'Cerrada',
-  'No Realizada',
-];
-
 export const FIELD_LIMITS = {
   alcanceMax: 64,
   requisicionMax: 64,
@@ -49,12 +37,11 @@ export const FIELD_LIMITS = {
   lineaMax: 32,
   actividadMax: 400,
   comentariosMax: 400,
-  photoDataUrlMax: 250000,
+  photoDataUrlMax: 450000,
 } as const;
 
 export interface SparePartRequest {
   id: string;
-  ownerId: string;
   alcance: string;
   requisicion: string;
   proveedor: string;
@@ -63,8 +50,8 @@ export interface SparePartRequest {
   estatus: SparePartStatus;
   numeroOrden: string;
   tiempoEntrega: string;
-  createdAt?: Timestamp;
-  updatedAt?: Timestamp;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface SparePartInput {
@@ -80,7 +67,6 @@ export interface SparePartInput {
 
 export interface ServiceOrder {
   id: string;
-  ownerId: string;
   numeroTarjeta: string;
   otSap: string;
   maquina: string;
@@ -95,8 +81,8 @@ export interface ServiceOrder {
   numeroOrden: string;
   comentarios: string;
   photoId: string;
-  createdAt?: Timestamp;
-  updatedAt?: Timestamp;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface ServiceOrderInput {
@@ -115,4 +101,11 @@ export interface ServiceOrderInput {
   comentarios: string;
   photoDataUrl?: string | null;
   removePhoto?: boolean;
+}
+
+export interface ServicePhotoRecord {
+  id: string;
+  serviceId: string;
+  dataUrl: string;
+  createdAt: string;
 }

@@ -6,7 +6,6 @@ import {
   SparePartInput,
   SparePartRequest,
   SparePartStatus,
-  TERMINAL_SPARE_PART_STATUSES,
 } from '../types';
 import { todayIsoDate } from '../lib/warehouseApi';
 
@@ -36,9 +35,6 @@ export function SparePartModal({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
-  const isLocked =
-    editing !== null && TERMINAL_SPARE_PART_STATUSES.includes(editing.estatus);
-
   useEffect(() => {
     if (!open) return;
     if (editing) {
@@ -67,7 +63,6 @@ export function SparePartModal({
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (isLocked) return;
 
     if (!alcance.trim() || !requisicion.trim() || !proveedor.trim()) {
       setError('Completa Número de alcance, Número de requisición y Proveedor.');
@@ -107,7 +102,7 @@ export function SparePartModal({
       <div className="bg-white border border-slate-200 rounded-lg max-w-xl w-full my-8">
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200">
           <h2 className="text-lg font-semibold text-slate-900">
-            {editing ? 'Detalle de solicitud de refacción' : 'Nueva solicitud de refacción'}
+            {editing ? 'Editar solicitud de refacción' : 'Nueva solicitud de refacción'}
           </h2>
           <button
             type="button"
@@ -120,12 +115,6 @@ export function SparePartModal({
         </div>
 
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
-          {isLocked && (
-            <div className="px-3.5 py-2.5 bg-slate-100 border border-slate-200 rounded-md text-xs text-slate-700">
-              Esta solicitud ya está marcada como <strong>{editing?.estatus}</strong> y no admite cambios.
-            </div>
-          )}
-
           {error && (
             <div className="px-3.5 py-2.5 bg-rose-50 border border-rose-200 rounded-md text-sm text-rose-700">
               {error}
@@ -140,12 +129,11 @@ export function SparePartModal({
               <input
                 type="text"
                 required
-                disabled={isLocked}
                 maxLength={FIELD_LIMITS.alcanceMax}
                 value={alcance}
                 onChange={(e) => setAlcance(e.target.value)}
                 placeholder="Ej. ALC-20126"
-                className="w-full px-3 py-2 text-sm font-mono bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600 disabled:bg-slate-100"
+                className="w-full px-3 py-2 text-sm font-mono bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600"
               />
             </div>
 
@@ -156,12 +144,11 @@ export function SparePartModal({
               <input
                 type="text"
                 required
-                disabled={isLocked}
                 maxLength={FIELD_LIMITS.requisicionMax}
                 value={requisicion}
                 onChange={(e) => setRequisicion(e.target.value)}
                 placeholder="Ej. REQ-45812"
-                className="w-full px-3 py-2 text-sm font-mono bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600 disabled:bg-slate-100"
+                className="w-full px-3 py-2 text-sm font-mono bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600"
               />
             </div>
           </div>
@@ -173,13 +160,12 @@ export function SparePartModal({
             <input
               type="text"
               required
-              disabled={isLocked}
               list="proveedores-refacciones"
               maxLength={FIELD_LIMITS.proveedorMax}
               value={proveedor}
               onChange={(e) => setProveedor(e.target.value)}
               placeholder="Ej. Festo Neumática"
-              className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600 disabled:bg-slate-100"
+              className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600"
             />
             <datalist id="proveedores-refacciones">
               {knownProviders.map((p) => (
@@ -194,12 +180,11 @@ export function SparePartModal({
             </label>
             <input
               type="text"
-              disabled={isLocked}
               maxLength={FIELD_LIMITS.descripcionMax}
               value={descripcion}
               onChange={(e) => setDescripcion(e.target.value)}
               placeholder="Ej. Sensor óptico o rodamiento línea 2"
-              className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600 disabled:bg-slate-100"
+              className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600"
             />
           </div>
 
@@ -211,10 +196,9 @@ export function SparePartModal({
               <input
                 type="date"
                 required
-                disabled={isLocked}
                 value={fechaSolicitud}
                 onChange={(e) => setFechaSolicitud(e.target.value)}
-                className="w-full px-3 py-2 text-sm font-mono bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600 disabled:bg-slate-100"
+                className="w-full px-3 py-2 text-sm font-mono bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600"
               />
             </div>
 
@@ -223,10 +207,9 @@ export function SparePartModal({
                 Estatus actual de la orden
               </label>
               <select
-                disabled={isLocked}
                 value={estatus}
                 onChange={(e) => setEstatus(e.target.value as SparePartStatus)}
-                className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600 disabled:bg-slate-100"
+                className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600"
               >
                 {SPARE_PART_STATUSES.map((st) => (
                   <option key={st} value={st}>
@@ -244,12 +227,11 @@ export function SparePartModal({
               </label>
               <input
                 type="text"
-                disabled={isLocked}
                 maxLength={FIELD_LIMITS.numeroOrdenMax}
                 value={numeroOrden}
                 onChange={(e) => setNumeroOrden(e.target.value)}
                 placeholder="Ej. OC-780194"
-                className="w-full px-3 py-2 text-sm font-mono bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600 disabled:bg-slate-100"
+                className="w-full px-3 py-2 text-sm font-mono bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600"
               />
             </div>
 
@@ -259,12 +241,11 @@ export function SparePartModal({
               </label>
               <input
                 type="text"
-                disabled={isLocked}
                 maxLength={FIELD_LIMITS.tiempoEntregaMax}
                 value={tiempoEntrega}
                 onChange={(e) => setTiempoEntrega(e.target.value)}
                 placeholder="Ej. 5 días hábiles"
-                className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600 disabled:bg-slate-100"
+                className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600"
               />
             </div>
           </div>
@@ -275,17 +256,15 @@ export function SparePartModal({
               onClick={onClose}
               className="px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-md hover:bg-slate-50 transition-colors"
             >
-              {isLocked ? 'Cerrar' : 'Cancelar'}
+              Cancelar
             </button>
-            {!isLocked && (
-              <button
-                type="submit"
-                disabled={saving}
-                className="px-5 py-2 text-sm font-medium text-white bg-blue-700 rounded-md hover:bg-blue-800 disabled:opacity-50 transition-colors"
-              >
-                {saving ? 'Guardando...' : editing ? 'Guardar cambios' : 'Registrar solicitud'}
-              </button>
-            )}
+            <button
+              type="submit"
+              disabled={saving}
+              className="px-5 py-2 text-sm font-medium text-white bg-blue-700 rounded-md hover:bg-blue-800 disabled:opacity-50 transition-colors"
+            >
+              {saving ? 'Guardando...' : editing ? 'Guardar cambios' : 'Registrar solicitud'}
+            </button>
           </div>
         </form>
       </div>

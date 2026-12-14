@@ -10,7 +10,6 @@ import {
   ServiceOrderInput,
   ServiceStatus,
   ServiceType,
-  TERMINAL_SERVICE_STATUSES,
 } from '../types';
 import { compressServicePhoto } from '../lib/imageUtils';
 import { todayIsoDate } from '../lib/warehouseApi';
@@ -50,9 +49,6 @@ export function ServiceOrderModal({
   const [compressing, setCompressing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
-
-  const isLocked =
-    editing !== null && TERMINAL_SERVICE_STATUSES.includes(editing.estatus);
 
   useEffect(() => {
     if (!open) return;
@@ -115,7 +111,6 @@ export function ServiceOrderModal({
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (isLocked) return;
 
     if (!maquina.trim() || !actividad.trim() || !proveedor.trim()) {
       setError('Completa Máquina, Actividad y Proveedor / Entregada a.');
@@ -162,7 +157,7 @@ export function ServiceOrderModal({
       <div className="bg-white border border-slate-200 rounded-lg max-w-2xl w-full my-8">
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200">
           <h2 className="text-lg font-semibold text-slate-900">
-            {editing ? 'Detalle de servicio con proveedor' : 'Nuevo servicio con proveedor'}
+            {editing ? 'Editar servicio con proveedor' : 'Nuevo servicio con proveedor'}
           </h2>
           <button
             type="button"
@@ -175,12 +170,6 @@ export function ServiceOrderModal({
         </div>
 
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
-          {isLocked && (
-            <div className="px-3.5 py-2.5 bg-slate-100 border border-slate-200 rounded-md text-xs text-slate-700">
-              Este servicio está marcado como <strong>{editing?.estatus}</strong> y no admite cambios.
-            </div>
-          )}
-
           {error && (
             <div className="px-3.5 py-2.5 bg-rose-50 border border-rose-200 rounded-md text-sm text-rose-700">
               {error}
@@ -194,12 +183,11 @@ export function ServiceOrderModal({
               </label>
               <input
                 type="text"
-                disabled={isLocked}
                 maxLength={FIELD_LIMITS.numeroTarjetaMax}
                 value={numeroTarjeta}
                 onChange={(e) => setNumeroTarjeta(e.target.value)}
                 placeholder="Ej. DFT-21459"
-                className="w-full px-3 py-2 text-sm font-mono bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600 disabled:bg-slate-100"
+                className="w-full px-3 py-2 text-sm font-mono bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600"
               />
             </div>
 
@@ -209,12 +197,11 @@ export function ServiceOrderModal({
               </label>
               <input
                 type="text"
-                disabled={isLocked}
                 maxLength={FIELD_LIMITS.otSapMax}
                 value={otSap}
                 onChange={(e) => setOtSap(e.target.value)}
                 placeholder="Ej. 7973790"
-                className="w-full px-3 py-2 text-sm font-mono bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600 disabled:bg-slate-100"
+                className="w-full px-3 py-2 text-sm font-mono bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600"
               />
             </div>
 
@@ -225,13 +212,12 @@ export function ServiceOrderModal({
               <input
                 type="text"
                 required
-                disabled={isLocked}
                 list="proveedores-servicios"
                 maxLength={FIELD_LIMITS.proveedorMax}
                 value={proveedor}
                 onChange={(e) => setProveedor(e.target.value)}
                 placeholder="Ej. AARON, DIMETAL"
-                className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600 disabled:bg-slate-100"
+                className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600"
               />
               <datalist id="proveedores-servicios">
                 {knownProviders.map((p) => (
@@ -249,12 +235,11 @@ export function ServiceOrderModal({
               <input
                 type="text"
                 required
-                disabled={isLocked}
                 maxLength={FIELD_LIMITS.maquinaMax}
                 value={maquina}
                 onChange={(e) => setMaquina(e.target.value)}
                 placeholder="Ej. MESA ALIM, CODIFICADOR, Paletizador"
-                className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600 disabled:bg-slate-100"
+                className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600"
               />
             </div>
 
@@ -264,12 +249,11 @@ export function ServiceOrderModal({
               </label>
               <input
                 type="text"
-                disabled={isLocked}
                 maxLength={FIELD_LIMITS.lineaMax}
                 value={linea}
                 onChange={(e) => setLinea(e.target.value)}
                 placeholder="Ej. 1, 2, 3"
-                className="w-full px-3 py-2 text-sm font-mono bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600 disabled:bg-slate-100"
+                className="w-full px-3 py-2 text-sm font-mono bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600"
               />
             </div>
           </div>
@@ -281,12 +265,11 @@ export function ServiceOrderModal({
             <textarea
               required
               rows={2}
-              disabled={isLocked}
               maxLength={FIELD_LIMITS.actividadMax}
               value={actividad}
               onChange={(e) => setActividad(e.target.value)}
               placeholder="Describe el servicio o falla a atender"
-              className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600 disabled:bg-slate-100"
+              className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600"
             />
           </div>
 
@@ -302,53 +285,47 @@ export function ServiceOrderModal({
                   className="w-36 h-24 object-cover rounded border border-slate-200 bg-white shrink-0"
                 />
                 <div className="flex flex-wrap gap-2">
-                  {!isLocked && (
-                    <>
-                      <label className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded-md hover:bg-slate-100 cursor-pointer">
-                        <Camera className="w-4 h-4" />
-                        Cambiar foto
-                        <input
-                          type="file"
-                          accept="image/*"
-                          capture="environment"
-                          onChange={handleFileChange}
-                          className="sr-only"
-                        />
-                      </label>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setNewPhotoDataUrl(null);
-                          setRemovePhoto(true);
-                        }}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-rose-700 bg-white border border-rose-200 rounded-md hover:bg-rose-50"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                        Quitar
-                      </button>
-                    </>
-                  )}
+                  <label className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded-md hover:bg-slate-100 cursor-pointer">
+                    <Camera className="w-4 h-4" />
+                    Cambiar foto
+                    <input
+                      type="file"
+                      accept="image/*"
+                      capture="environment"
+                      onChange={handleFileChange}
+                      className="sr-only"
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setNewPhotoDataUrl(null);
+                      setRemovePhoto(true);
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-rose-700 bg-white border border-rose-200 rounded-md hover:bg-rose-50"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                    Quitar
+                  </button>
                 </div>
               </div>
             ) : (
-              !isLocked && (
-                <label className="flex items-center justify-center gap-2.5 px-4 py-5 border border-dashed border-slate-300 rounded-md bg-slate-50 hover:bg-slate-100 cursor-pointer transition-colors text-sm text-slate-600">
-                  <Camera className="w-5 h-5 text-slate-500" />
-                  <span>
-                    {compressing
-                      ? 'Procesando fotografía...'
-                      : 'Tomar foto o seleccionar imagen del equipo'}
-                  </span>
-                  <input
-                    type="file"
-                    accept="image/*"
-                    capture="environment"
-                    onChange={handleFileChange}
-                    disabled={compressing}
-                    className="sr-only"
-                  />
-                </label>
-              )
+              <label className="flex items-center justify-center gap-2.5 px-4 py-5 border border-dashed border-slate-300 rounded-md bg-slate-50 hover:bg-slate-100 cursor-pointer transition-colors text-sm text-slate-600">
+                <Camera className="w-5 h-5 text-slate-500" />
+                <span>
+                  {compressing
+                    ? 'Procesando fotografía...'
+                    : 'Tomar foto o seleccionar imagen del equipo'}
+                </span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  onChange={handleFileChange}
+                  disabled={compressing}
+                  className="sr-only"
+                />
+              </label>
             )}
           </div>
 
@@ -358,10 +335,9 @@ export function ServiceOrderModal({
                 Tipo
               </label>
               <select
-                disabled={isLocked}
                 value={tipo}
                 onChange={(e) => setTipo(e.target.value as ServiceType)}
-                className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600 disabled:bg-slate-100"
+                className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600"
               >
                 {SERVICE_TYPES.map((t) => (
                   <option key={t} value={t}>
@@ -376,10 +352,9 @@ export function ServiceOrderModal({
                 Categoría
               </label>
               <select
-                disabled={isLocked}
                 value={categoria}
                 onChange={(e) => setCategoria(e.target.value as ServiceCategory)}
-                className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600 disabled:bg-slate-100"
+                className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600"
               >
                 {SERVICE_CATEGORIES.map((c) => (
                   <option key={c} value={c}>
@@ -396,10 +371,9 @@ export function ServiceOrderModal({
               <input
                 type="date"
                 required
-                disabled={isLocked}
                 value={fecha}
                 onChange={(e) => setFecha(e.target.value)}
-                className="w-full px-3 py-2 text-sm font-mono bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600 disabled:bg-slate-100"
+                className="w-full px-3 py-2 text-sm font-mono bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600"
               />
             </div>
 
@@ -408,10 +382,9 @@ export function ServiceOrderModal({
                 Estatus
               </label>
               <select
-                disabled={isLocked}
                 value={estatus}
                 onChange={(e) => setEstatus(e.target.value as ServiceStatus)}
-                className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600 disabled:bg-slate-100"
+                className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600"
               >
                 {SERVICE_STATUSES.map((s) => (
                   <option key={s} value={s}>
@@ -429,12 +402,11 @@ export function ServiceOrderModal({
               </label>
               <input
                 type="text"
-                disabled={isLocked}
                 maxLength={FIELD_LIMITS.requisicionMax}
                 value={requisicion}
                 onChange={(e) => setRequisicion(e.target.value)}
                 placeholder="Si aplica"
-                className="w-full px-3 py-2 text-sm font-mono bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600 disabled:bg-slate-100"
+                className="w-full px-3 py-2 text-sm font-mono bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600"
               />
             </div>
 
@@ -444,12 +416,11 @@ export function ServiceOrderModal({
               </label>
               <input
                 type="text"
-                disabled={isLocked}
                 maxLength={FIELD_LIMITS.numeroOrdenMax}
                 value={numeroOrden}
                 onChange={(e) => setNumeroOrden(e.target.value)}
                 placeholder="Si ya existe"
-                className="w-full px-3 py-2 text-sm font-mono bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600 disabled:bg-slate-100"
+                className="w-full px-3 py-2 text-sm font-mono bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600"
               />
             </div>
 
@@ -459,12 +430,11 @@ export function ServiceOrderModal({
               </label>
               <input
                 type="text"
-                disabled={isLocked}
                 maxLength={FIELD_LIMITS.comentariosMax}
                 value={comentarios}
                 onChange={(e) => setComentarios(e.target.value)}
                 placeholder="Ej. Domingo / PCM"
-                className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600 disabled:bg-slate-100"
+                className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600"
               />
             </div>
           </div>
@@ -475,17 +445,15 @@ export function ServiceOrderModal({
               onClick={onClose}
               className="px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-md hover:bg-slate-50 transition-colors"
             >
-              {isLocked ? 'Cerrar' : 'Cancelar'}
+              Cancelar
             </button>
-            {!isLocked && (
-              <button
-                type="submit"
-                disabled={saving || compressing}
-                className="px-5 py-2 text-sm font-medium text-white bg-blue-700 rounded-md hover:bg-blue-800 disabled:opacity-50 transition-colors"
-              >
-                {saving ? 'Guardando...' : editing ? 'Guardar cambios' : 'Registrar servicio'}
-              </button>
-            )}
+            <button
+              type="submit"
+              disabled={saving || compressing}
+              className="px-5 py-2 text-sm font-medium text-white bg-blue-700 rounded-md hover:bg-blue-800 disabled:opacity-50 transition-colors"
+            >
+              {saving ? 'Guardando...' : editing ? 'Guardar cambios' : 'Registrar servicio'}
+            </button>
           </div>
         </form>
       </div>

@@ -1,33 +1,24 @@
-import { useEffect, useMemo, useState } from 'react';
-import {
-  collection,
-  limit,
-  onSnapshot,
-  query,
-  where,
-} from 'firebase/firestore';
-import { onAuthStateChanged, signInWithPopup, signOut, User } from 'firebase/auth';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Camera,
+  Download,
   Image as ImageIcon,
   Pencil,
   Plus,
   Search,
   Trash2,
+  Upload,
 } from 'lucide-react';
-import {
-  auth,
-  db,
-  googleProvider,
-  handleFirestoreError,
-  OperationType,
-} from './lib/firebase';
 import {
   createServiceOrder,
   createSparePartRequest,
   deleteServiceOrder,
   deleteSparePartRequest,
+  exportLocalBackup,
   fetchServicePhoto,
+  importLocalBackup,
+  listServiceOrders,
+  listSparePartRequests,
   seedSampleRecords,
   updateServiceOrder,
   updateSparePartRequest,
@@ -37,12 +28,11 @@ import {
   ServiceOrderInput,
   SparePartInput,
   SparePartRequest,
-  TERMINAL_SERVICE_STATUSES,
-  TERMINAL_SPARE_PART_STATUSES,
 } from './types';
 import { SparePartModal } from './components/SparePartModal';
 import { ServiceOrderModal } from './components/ServiceOrderModal';
 import { PhotoLightboxModal } from './components/PhotoLightboxModal';
+import { PWAInstallButton } from './components/PWAInstallButton';
 
 type SectionTab = 'refacciones' | 'servicios' | 'proveedores';
 type SpareFilter = 'todas' | 'activas' | 'con_orden' | 'entregadas';
@@ -90,10 +80,6 @@ function categoryClass(cat: ServiceOrder['categoria']): string {
 }
 
 export default function App() {
-  const [user, setUser] = useState<User | null>(null);
-  const [authReady, setAuthReady] = useState(false);
-  const [authError, setAuthError] = useState('');
-
   const [activeTab, setActiveTab] = useState<SectionTab>('refacciones');
   const [spareParts, setSpareParts] = useState<SparePartRequest[]>([]);
   const [services, setServices] = useState<ServiceOrder[]>([]);
@@ -116,94 +102,31 @@ export default function App() {
 
   const [lightboxService, setLightboxService] = useState<ServiceOrder | null>(null);
 
-  // Confirm delete inline state
+  // Confirm delete inline state & backup feedback
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [seeding, setSeeding] = useState(false);
+  const [backupNotice, setBackupNotice] = useState('');
 
-  useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
-      setUser(currentUser);
-      setAuthReady(true);
-      if (!currentUser) {
-        setSpareParts([]);
-        setServices([]);
-        setLoadingData(false);
-      }
-    });
-    return unsubscribe;
+  const loadAllLocal = useCallback(async () => {
+    setLoadingData(true);
+    try {
+      const [partsList, servicesList] = await Promise.all([
+        listSparePartRequests(),
+        listServiceOrders(),
+      ]);
+      setSpareParts(partsList);
+      setServices(servicesList);
+    } finally {
+      setLoadingData(false);
+    }
   }, []);
 
-  const uid = user?.uid;
-
   useEffect(() => {
-    if (!authReady || !uid) return;
-    setLoadingData(true);
+    loadAllLocal();
+  }, [loadAllLocal]);
 
-    let sparesLoaded = false;
-    let servicesLoaded = false;
-    const checkDone = () => {
-      if (sparesLoaded && servicesLoaded) {
-        setLoadingData(false);
-      }
-    };
-
-    const spareQuery = query(
-      collection(db, 'sparePartsRequests'),
-      where('ownerId', '==', uid),
-      limit(100)
-    );
-
-    const unsubSpares = onSnapshot(
-      spareQuery,
-      (snapshot) => {
-        const list: SparePartRequest[] = snapshot.docs.map((d) => ({
-          id: d.id,
-          ...(d.data() as Omit<SparePartRequest, 'id'>),
-        }));
-        list.sort((a, b) =>
-          (b.fechaSolicitud || '').localeCompare(a.fechaSolicitud || '')
-        );
-        setSpareParts(list);
-        sparesLoaded = true;
-        checkDone();
-      },
-      (error) => {
-        handleFirestoreError(error, OperationType.LIST, 'sparePartsRequests');
-      }
-    );
-
-    const serviceQuery = query(
-      collection(db, 'serviceOrders'),
-      where('ownerId', '==', uid),
-      limit(100)
-    );
-
-    const unsubServices = onSnapshot(
-      serviceQuery,
-      (snapshot) => {
-        const list: ServiceOrder[] = snapshot.docs.map((d) => ({
-          id: d.id,
-          ...(d.data() as Omit<ServiceOrder, 'id'>),
-        }));
-        list.sort((a, b) => (b.fecha || '').localeCompare(a.fecha || ''));
-        setServices(list);
-        servicesLoaded = true;
-        checkDone();
-      },
-      (error) => {
-        handleFirestoreError(error, OperationType.LIST, 'serviceOrders');
-      }
-    );
-
-    return () => {
-      unsubSpares();
-      unsubServices();
-    };
-  }, [authReady, uid]);
-
-  // Fetch missing service photos lazily and cache them
+  // Load missing service photos from local IndexedDB lazily
   useEffect(() => {
-    if (!authReady || !uid) return;
     const missingIds = services
       .map((s) => s.photoId)
       .filter((id) => Boolean(id) && !photoMap[id]);
@@ -212,22 +135,22 @@ export default function App() {
 
     let cancelled = false;
     (async () => {
+      const updates: Record<string, string> = {};
       for (const pid of missingIds) {
-        try {
-          const url = await fetchServicePhoto(pid);
-          if (!cancelled && url) {
-            setPhotoMap((prev) => ({ ...prev, [pid]: url }));
-          }
-        } catch {
-          // Handled cleanly if deleted or missing
+        const url = await fetchServicePhoto(pid);
+        if (url) {
+          updates[pid] = url;
         }
+      }
+      if (!cancelled && Object.keys(updates).length > 0) {
+        setPhotoMap((prev) => ({ ...prev, ...updates }));
       }
     })();
 
     return () => {
       cancelled = true;
     };
-  }, [services, photoMap, authReady, uid]);
+  }, [services, photoMap]);
 
   const knownSpareProviders = useMemo(() => {
     const set = new Set<string>();
@@ -330,45 +253,83 @@ export default function App() {
     };
   }, [services]);
 
-  async function handleSignIn() {
-    setAuthError('');
-    try {
-      await signInWithPopup(auth, googleProvider);
-    } catch (err) {
-      setAuthError(
-        err instanceof Error ? err.message : 'No se pudo iniciar sesión.'
+  async function handleSaveSpare(input: SparePartInput) {
+    if (editingSpare) {
+      const updated = await updateSparePartRequest(editingSpare, input);
+      setSpareParts((prev) =>
+        prev.map((item) => (item.id === updated.id ? updated : item))
       );
+    } else {
+      const created = await createSparePartRequest(input);
+      setSpareParts((prev) => [created, ...prev]);
     }
   }
 
-  async function handleSaveSpare(input: SparePartInput) {
-    if (editingSpare) {
-      await updateSparePartRequest(editingSpare.id, input);
-    } else {
-      await createSparePartRequest(input);
-    }
+  async function handleDeleteSpare(id: string) {
+    await deleteSparePartRequest(id);
+    setSpareParts((prev) => prev.filter((item) => item.id !== id));
+    setConfirmDeleteId(null);
   }
 
   async function handleSaveService(input: ServiceOrderInput) {
     if (editingService) {
-      const res = await updateServiceOrder(editingService, input);
-      if (input.photoDataUrl && res.photoId) {
-        setPhotoMap((prev) => ({ ...prev, [res.photoId]: input.photoDataUrl! }));
+      const { service, photoDataUrl } = await updateServiceOrder(
+        editingService,
+        input
+      );
+      setServices((prev) =>
+        prev.map((item) => (item.id === service.id ? service : item))
+      );
+      if (photoDataUrl && service.photoId) {
+        setPhotoMap((prev) => ({ ...prev, [service.photoId]: photoDataUrl }));
       }
     } else {
-      const res = await createServiceOrder(input);
-      if (input.photoDataUrl && res.photoId) {
-        setPhotoMap((prev) => ({ ...prev, [res.photoId]: input.photoDataUrl! }));
+      const { service, photoDataUrl } = await createServiceOrder(input);
+      setServices((prev) => [service, ...prev]);
+      if (photoDataUrl && service.photoId) {
+        setPhotoMap((prev) => ({ ...prev, [service.photoId]: photoDataUrl }));
       }
     }
+  }
+
+  async function handleDeleteService(item: ServiceOrder) {
+    await deleteServiceOrder(item);
+    setServices((prev) => prev.filter((s) => s.id !== item.id));
+    setConfirmDeleteId(null);
   }
 
   async function handleLoadSampleData() {
     setSeeding(true);
     try {
       await seedSampleRecords();
+      await loadAllLocal();
     } finally {
       setSeeding(false);
+    }
+  }
+
+  async function handleExportBackup() {
+    await exportLocalBackup();
+    setBackupNotice('Respaldo descargado en tu dispositivo.');
+    setTimeout(() => setBackupNotice(''), 4000);
+  }
+
+  async function handleImportBackup(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const result = await importLocalBackup(file);
+      await loadAllLocal();
+      setBackupNotice(
+        `Importados ${result.partsCount} refacciones y ${result.servicesCount} servicios.`
+      );
+      setTimeout(() => setBackupNotice(''), 5000);
+    } catch (err) {
+      setBackupNotice(
+        err instanceof Error ? err.message : 'No se pudo importar el respaldo.'
+      );
+    } finally {
+      e.target.value = '';
     }
   }
 
@@ -380,43 +341,6 @@ export default function App() {
       setEditingSpare(null);
       setSpareModalOpen(true);
     }
-  }
-
-  if (!authReady) {
-    return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
-        <div className="text-sm text-slate-600">Cargando aplicación...</div>
-      </div>
-    );
-  }
-
-  if (!user) {
-    return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
-        <div className="max-w-md w-full bg-white border border-slate-200 rounded-lg p-8">
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
-            Almacén de Refacciones y Servicios
-          </h1>
-          <p className="mt-2.5 text-sm text-slate-600 leading-relaxed">
-            Registra y consulta solicitudes de refacciones por alcance y requisición, y lleva el seguimiento de servicios con proveedores y fotografías del área.
-          </p>
-
-          {authError && (
-            <div className="mt-4 px-3.5 py-2.5 bg-rose-50 border border-rose-200 rounded-md text-xs text-rose-700">
-              {authError}
-            </div>
-          )}
-
-          <button
-            type="button"
-            onClick={handleSignIn}
-            className="mt-6 w-full px-5 py-2.5 text-sm font-medium text-white bg-blue-700 rounded-md hover:bg-blue-800 transition-colors"
-          >
-            Continuar con Google
-          </button>
-        </div>
-      </div>
-    );
   }
 
   return (
@@ -531,7 +455,7 @@ export default function App() {
                   Solicitudes de Refacciones
                 </h1>
                 <p className="text-sm text-slate-600 mt-0.5">
-                  Control por número de alcance, requisición, proveedor y estatus de orden.
+                  Control local por número de alcance, requisición, proveedor y estatus de orden.
                 </p>
               </div>
               <div className="flex items-center gap-2">
@@ -630,7 +554,7 @@ export default function App() {
                   Aún no hay solicitudes de refacciones
                 </h3>
                 <p className="text-sm text-slate-600 mt-1 max-w-md mx-auto">
-                  Carga tu primera solicitud indicando el número de alcance, requisición, proveedor y fecha, o carga datos de ejemplo para probar.
+                  Todo se guarda directamente en este dispositivo sin necesitar internet. Carga tu primera solicitud o carga datos de ejemplo.
                 </p>
                 <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
                   <button
@@ -677,89 +601,81 @@ export default function App() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-200 text-sm">
-                      {filteredSpareParts.map((item) => {
-                        const locked = TERMINAL_SPARE_PART_STATUSES.includes(
-                          item.estatus
-                        );
-                        return (
-                          <tr
-                            key={item.id}
-                            className="hover:bg-slate-50/80 transition-colors"
-                          >
-                            <td className="py-3 px-4 font-mono tabular-nums font-medium text-slate-900 whitespace-nowrap">
-                              {item.alcance}
-                            </td>
-                            <td className="py-3 px-4 font-mono tabular-nums text-slate-800 whitespace-nowrap">
-                              {item.requisicion}
-                            </td>
-                            <td className="py-3 px-4 font-medium text-slate-900 whitespace-nowrap">
-                              {item.proveedor}
-                            </td>
-                            <td className="py-3 px-4 text-slate-600 max-w-xs truncate">
-                              {item.descripcion || '—'}
-                            </td>
-                            <td className="py-3 px-4 font-mono tabular-nums text-slate-600 whitespace-nowrap">
-                              {item.fechaSolicitud}
-                            </td>
-                            <td className="py-3 px-4 whitespace-nowrap">
-                              <span className={spareStatusClass(item.estatus)}>
-                                {item.estatus}
+                      {filteredSpareParts.map((item) => (
+                        <tr
+                          key={item.id}
+                          className="hover:bg-slate-50/80 transition-colors"
+                        >
+                          <td className="py-3 px-4 font-mono tabular-nums font-medium text-slate-900 whitespace-nowrap">
+                            {item.alcance}
+                          </td>
+                          <td className="py-3 px-4 font-mono tabular-nums text-slate-800 whitespace-nowrap">
+                            {item.requisicion}
+                          </td>
+                          <td className="py-3 px-4 font-medium text-slate-900 whitespace-nowrap">
+                            {item.proveedor}
+                          </td>
+                          <td className="py-3 px-4 text-slate-600 max-w-xs truncate">
+                            {item.descripcion || '—'}
+                          </td>
+                          <td className="py-3 px-4 font-mono tabular-nums text-slate-600 whitespace-nowrap">
+                            {item.fechaSolicitud}
+                          </td>
+                          <td className="py-3 px-4 whitespace-nowrap">
+                            <span className={spareStatusClass(item.estatus)}>
+                              {item.estatus}
+                            </span>
+                          </td>
+                          <td className="py-3 px-4 font-mono tabular-nums text-slate-800 whitespace-nowrap">
+                            {item.numeroOrden || '—'}
+                          </td>
+                          <td className="py-3 px-4 text-slate-700 whitespace-nowrap">
+                            {item.tiempoEntrega || '—'}
+                          </td>
+                          <td className="py-3 px-4 text-right whitespace-nowrap">
+                            {confirmDeleteId === item.id ? (
+                              <span className="inline-flex items-center gap-2 text-xs">
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteSpare(item.id)}
+                                  className="font-semibold text-rose-700 hover:underline"
+                                >
+                                  Confirmar
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setConfirmDeleteId(null)}
+                                  className="text-slate-500 hover:text-slate-800"
+                                >
+                                  No
+                                </button>
                               </span>
-                            </td>
-                            <td className="py-3 px-4 font-mono tabular-nums text-slate-800 whitespace-nowrap">
-                              {item.numeroOrden || '—'}
-                            </td>
-                            <td className="py-3 px-4 text-slate-700 whitespace-nowrap">
-                              {item.tiempoEntrega || '—'}
-                            </td>
-                            <td className="py-3 px-4 text-right whitespace-nowrap">
-                              {confirmDeleteId === item.id ? (
-                                <span className="inline-flex items-center gap-2 text-xs">
-                                  <button
-                                    type="button"
-                                    onClick={async () => {
-                                      await deleteSparePartRequest(item.id);
-                                      setConfirmDeleteId(null);
-                                    }}
-                                    className="font-semibold text-rose-700 hover:underline"
-                                  >
-                                    Confirmar
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => setConfirmDeleteId(null)}
-                                    className="text-slate-500 hover:text-slate-800"
-                                  >
-                                    No
-                                  </button>
-                                </span>
-                              ) : (
-                                <span className="inline-flex items-center gap-1">
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      setEditingSpare(item);
-                                      setSpareModalOpen(true);
-                                    }}
-                                    title={locked ? 'Ver detalle' : 'Editar solicitud'}
-                                    className="p-1.5 text-slate-600 hover:text-blue-700 hover:bg-blue-50 rounded transition-colors"
-                                  >
-                                    <Pencil className="w-4 h-4" />
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => setConfirmDeleteId(item.id)}
-                                    title="Eliminar solicitud"
-                                    className="p-1.5 text-slate-500 hover:text-rose-700 hover:bg-rose-50 rounded transition-colors"
-                                  >
-                                    <Trash2 className="w-4 h-4" />
-                                  </button>
-                                </span>
-                              )}
-                            </td>
-                          </tr>
-                        );
-                      })}
+                            ) : (
+                              <span className="inline-flex items-center gap-1">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setEditingSpare(item);
+                                    setSpareModalOpen(true);
+                                  }}
+                                  title="Editar solicitud"
+                                  className="p-1.5 text-slate-600 hover:text-blue-700 hover:bg-blue-50 rounded transition-colors"
+                                >
+                                  <Pencil className="w-4 h-4" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setConfirmDeleteId(item.id)}
+                                  title="Eliminar solicitud"
+                                  className="p-1.5 text-slate-500 hover:text-rose-700 hover:bg-rose-50 rounded transition-colors"
+                                >
+                                  <Trash2 className="w-4 h-4" />
+                                </button>
+                              </span>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
                     </tbody>
                   </table>
                 </div>
@@ -937,7 +853,6 @@ export default function App() {
                     <tbody className="divide-y divide-slate-200 text-sm">
                       {filteredServices.map((item) => {
                         const thumb = item.photoId ? photoMap[item.photoId] : null;
-                        const locked = TERMINAL_SERVICE_STATUSES.includes(item.estatus);
                         return (
                           <tr
                             key={item.id}
@@ -1024,10 +939,7 @@ export default function App() {
                                 <span className="inline-flex items-center gap-2 text-xs">
                                   <button
                                     type="button"
-                                    onClick={async () => {
-                                      await deleteServiceOrder(item);
-                                      setConfirmDeleteId(null);
-                                    }}
+                                    onClick={() => handleDeleteService(item)}
                                     className="font-semibold text-rose-700 hover:underline"
                                   >
                                     Confirmar
@@ -1048,7 +960,7 @@ export default function App() {
                                       setEditingService(item);
                                       setServiceModalOpen(true);
                                     }}
-                                    title={locked ? 'Ver detalle' : 'Editar servicio'}
+                                    title="Editar servicio"
                                     className="p-1.5 text-slate-600 hover:text-blue-700 hover:bg-blue-50 rounded transition-colors"
                                   >
                                     <Pencil className="w-4 h-4" />
@@ -1172,10 +1084,7 @@ export default function App() {
                           {confirmDeleteId === item.id ? (
                             <button
                               type="button"
-                              onClick={async () => {
-                                await deleteServiceOrder(item);
-                                setConfirmDeleteId(null);
-                              }}
+                              onClick={() => handleDeleteService(item)}
                               className="px-3 py-1.5 text-xs font-medium text-white bg-rose-600 rounded-md hover:bg-rose-700"
                             >
                               Confirmar
@@ -1409,15 +1318,35 @@ export default function App() {
       </main>
 
       <footer className="border-t border-slate-200 bg-white mt-auto">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-4 text-xs text-slate-500">
-          <span>{user.email}</span>
-          <button
-            type="button"
-            onClick={() => signOut(auth)}
-            className="text-slate-600 hover:text-slate-900 font-medium hover:underline"
-          >
-            Cerrar sesión
-          </button>
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-600">
+          <div className="flex flex-wrap items-center gap-3">
+            <span>Guardado local en este dispositivo (sin Internet)</span>
+            {backupNotice && (
+              <span className="text-blue-700 font-medium">{backupNotice}</span>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <PWAInstallButton />
+            <button
+              type="button"
+              onClick={handleExportBackup}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded-md hover:bg-slate-50 transition-colors"
+            >
+              <Download className="w-3.5 h-3.5" />
+              Exportar respaldo
+            </button>
+            <label className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded-md hover:bg-slate-50 transition-colors cursor-pointer">
+              <Upload className="w-3.5 h-3.5" />
+              Importar respaldo
+              <input
+                type="file"
+                accept="application/json,.json"
+                onChange={handleImportBackup}
+                className="sr-only"
+              />
+            </label>
+          </div>
         </div>
       </footer>
 
