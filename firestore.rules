@@ -1,0 +1,245 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Global Helpers
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidDateStr(d) {
+      return d is string && d.size() == 10 && d.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // 3. Entity Validation Blueprints
+    function isValidSparePartRequest(data) {
+      return data.keys().hasAll([
+        'ownerId',
+        'alcance',
+        'requisicion',
+        'proveedor',
+        'descripcion',
+        'fechaSolicitud',
+        'estatus',
+        'numeroOrden',
+        'tiempoEntrega',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'ownerId',
+        'alcance',
+        'requisicion',
+        'proveedor',
+        'descripcion',
+        'fechaSolicitud',
+        'estatus',
+        'numeroOrden',
+        'tiempoEntrega',
+        'createdAt',
+        'updatedAt'
+      ])
+      && isValidId(data.ownerId)
+      && data.ownerId == request.auth.uid
+      && data.alcance is string && data.alcance.size() >= 1 && data.alcance.size() <= 64
+      && data.requisicion is string && data.requisicion.size() >= 1 && data.requisicion.size() <= 64
+      && data.proveedor is string && data.proveedor.size() >= 1 && data.proveedor.size() <= 120
+      && data.descripcion is string && data.descripcion.size() <= 300
+      && isValidDateStr(data.fechaSolicitud)
+      && data.estatus in ['Pendiente', 'Cotizando', 'Con Orden', 'En Tránsito', 'Entregada', 'Cancelada']
+      && data.numeroOrden is string && data.numeroOrden.size() <= 64
+      && data.tiempoEntrega is string && data.tiempoEntrega.size() <= 80
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidServiceOrder(data) {
+      return data.keys().hasAll([
+        'ownerId',
+        'numeroTarjeta',
+        'otSap',
+        'maquina',
+        'linea',
+        'actividad',
+        'proveedor',
+        'tipo',
+        'categoria',
+        'fecha',
+        'estatus',
+        'requisicion',
+        'numeroOrden',
+        'comentarios',
+        'photoId',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'ownerId',
+        'numeroTarjeta',
+        'otSap',
+        'maquina',
+        'linea',
+        'actividad',
+        'proveedor',
+        'tipo',
+        'categoria',
+        'fecha',
+        'estatus',
+        'requisicion',
+        'numeroOrden',
+        'comentarios',
+        'photoId',
+        'createdAt',
+        'updatedAt'
+      ])
+      && isValidId(data.ownerId)
+      && data.ownerId == request.auth.uid
+      && data.numeroTarjeta is string && data.numeroTarjeta.size() <= 64
+      && data.otSap is string && data.otSap.size() <= 64
+      && data.maquina is string && data.maquina.size() >= 1 && data.maquina.size() <= 100
+      && data.linea is string && data.linea.size() <= 32
+      && data.actividad is string && data.actividad.size() >= 1 && data.actividad.size() <= 400
+      && data.proveedor is string && data.proveedor.size() >= 1 && data.proveedor.size() <= 120
+      && data.tipo in ['Mecánica', 'Eléctrica', 'General']
+      && data.categoria in ['Roja', 'Amarilla', 'Normal']
+      && isValidDateStr(data.fecha)
+      && data.estatus in ['Abierta', 'En Proceso', 'Cerrada', 'No Realizada']
+      && data.requisicion is string && data.requisicion.size() <= 64
+      && data.numeroOrden is string && data.numeroOrden.size() <= 64
+      && data.comentarios is string && data.comentarios.size() <= 400
+      && data.photoId is string && data.photoId.size() <= 128 && (data.photoId == '' || isValidId(data.photoId))
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidServicePhoto(data) {
+      return data.keys().hasAll(['ownerId', 'serviceId', 'dataUrl', 'createdAt'])
+      && data.keys().hasOnly(['ownerId', 'serviceId', 'dataUrl', 'createdAt'])
+      && isValidId(data.ownerId)
+      && data.ownerId == request.auth.uid
+      && isValidId(data.serviceId)
+      && data.dataUrl is string
+      && data.dataUrl.size() >= 20
+      && data.dataUrl.size() <= 250000
+      && data.dataUrl.matches('^data:image/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$')
+      && data.createdAt is timestamp;
+    }
+
+    // 4. Collection Rules
+    match /sparePartsRequests/{requestId} {
+      allow get: if isSignedIn() && isValidId(requestId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isSignedIn()
+        && isValidId(requestId)
+        && isValidSparePartRequest(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isSignedIn()
+        && isValidId(requestId)
+        && isValidSparePartRequest(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && !(existing().estatus in ['Entregada', 'Cancelada'])
+        && (
+          // Action 1: Actualización rápida de estatus / orden / entrega
+          incoming().diff(existing()).affectedKeys().hasOnly(['estatus', 'numeroOrden', 'tiempoEntrega', 'updatedAt'])
+          ||
+          // Action 2: Edición completa de solicitud
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'alcance',
+            'requisicion',
+            'proveedor',
+            'descripcion',
+            'fechaSolicitud',
+            'estatus',
+            'numeroOrden',
+            'tiempoEntrega',
+            'updatedAt'
+          ])
+        );
+      allow delete: if isSignedIn() && isValidId(requestId) && existing().ownerId == request.auth.uid;
+    }
+
+    match /serviceOrders/{serviceId} {
+      allow get: if isSignedIn() && isValidId(serviceId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isSignedIn()
+        && isValidId(serviceId)
+        && isValidServiceOrder(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          incoming().photoId == ''
+          || getAfter(/databases/$(database)/documents/servicePhotos/$(incoming().photoId)).data.ownerId == request.auth.uid
+        );
+      allow update: if isSignedIn()
+        && isValidId(serviceId)
+        && isValidServiceOrder(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && !(existing().estatus in ['Cerrada', 'No Realizada'])
+        && (
+          incoming().photoId == ''
+          || incoming().photoId == existing().photoId
+          || getAfter(/databases/$(database)/documents/servicePhotos/$(incoming().photoId)).data.ownerId == request.auth.uid
+        )
+        && (
+          // Action 1: Actualización rápida de estatus / orden / comentarios
+          incoming().diff(existing()).affectedKeys().hasOnly(['estatus', 'requisicion', 'numeroOrden', 'comentarios', 'updatedAt'])
+          ||
+          // Action 2: Edición completa del servicio y fotografía
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'numeroTarjeta',
+            'otSap',
+            'maquina',
+            'linea',
+            'actividad',
+            'proveedor',
+            'tipo',
+            'categoria',
+            'fecha',
+            'estatus',
+            'requisicion',
+            'numeroOrden',
+            'comentarios',
+            'photoId',
+            'updatedAt'
+          ])
+        );
+      allow delete: if isSignedIn() && isValidId(serviceId) && existing().ownerId == request.auth.uid;
+    }
+
+    match /servicePhotos/{photoId} {
+      allow get: if isSignedIn() && isValidId(photoId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isSignedIn()
+        && isValidId(photoId)
+        && isValidServicePhoto(incoming())
+        && incoming().createdAt == request.time
+        && getAfter(/databases/$(database)/documents/serviceOrders/$(incoming().serviceId)).data.ownerId == request.auth.uid;
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(photoId) && existing().ownerId == request.auth.uid;
+    }
+  }
+}

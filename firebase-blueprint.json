@@ -1,0 +1,256 @@
+{
+  "entities": {
+    "SparePartRequest": {
+      "title": "SparePartRequest",
+      "description": "Solicitud de refacción para el almacén de refacciones.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID del usuario creador"
+        },
+        "alcance": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "Número de alcance"
+        },
+        "requisicion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "Número de requisición"
+        },
+        "proveedor": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Nombre del proveedor"
+        },
+        "descripcion": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "Descripción breve de la refacción"
+        },
+        "fechaSolicitud": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "description": "Fecha en que se realizó la solicitud (YYYY-MM-DD)"
+        },
+        "estatus": {
+          "type": "string",
+          "enum": ["Pendiente", "Cotizando", "Con Orden", "En Tránsito", "Entregada", "Cancelada"],
+          "description": "Estatus actual de la orden"
+        },
+        "numeroOrden": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "Número de orden de compra si ya existe"
+        },
+        "tiempoEntrega": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Tiempo de entrega estimado"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Marca de tiempo de creación del servidor"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Marca de tiempo de actualización del servidor"
+        }
+      },
+      "required": [
+        "ownerId",
+        "alcance",
+        "requisicion",
+        "proveedor",
+        "descripcion",
+        "fechaSolicitud",
+        "estatus",
+        "numeroOrden",
+        "tiempoEntrega",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ServiceOrder": {
+      "title": "ServiceOrder",
+      "description": "Orden o tarjeta de servicio con proveedor externo (incluye referencia de máquina, línea, actividad y foto del área).",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID del usuario creador"
+        },
+        "numeroTarjeta": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "No. Tarjeta"
+        },
+        "otSap": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "OT SAP"
+        },
+        "maquina": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Máquina o equipo"
+        },
+        "linea": {
+          "type": "string",
+          "maxLength": 32,
+          "description": "Línea de producción"
+        },
+        "actividad": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 400,
+          "description": "Descripción de la actividad o servicio a realizar"
+        },
+        "proveedor": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Proveedor o responsable a quien se entrega (ej. AARON, DIMETAL, VIANEY)"
+        },
+        "tipo": {
+          "type": "string",
+          "enum": ["Mecánica", "Eléctrica", "General"],
+          "description": "Tipo de servicio"
+        },
+        "categoria": {
+          "type": "string",
+          "enum": ["Roja", "Amarilla", "Normal"],
+          "description": "Categoría de tarjeta"
+        },
+        "fecha": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "description": "Fecha de entrega o programación (YYYY-MM-DD)"
+        },
+        "estatus": {
+          "type": "string",
+          "enum": ["Abierta", "En Proceso", "Cerrada", "No Realizada"],
+          "description": "Estatus del servicio"
+        },
+        "requisicion": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "Número de requisición"
+        },
+        "numeroOrden": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "Número de orden"
+        },
+        "comentarios": {
+          "type": "string",
+          "maxLength": 400,
+          "description": "Comentarios adicionales"
+        },
+        "photoId": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "ID del documento de fotografía en servicePhotos o cadena vacía"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Marca de tiempo de creación del servidor"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Marca de tiempo de actualización del servidor"
+        }
+      },
+      "required": [
+        "ownerId",
+        "numeroTarjeta",
+        "otSap",
+        "maquina",
+        "linea",
+        "actividad",
+        "proveedor",
+        "tipo",
+        "categoria",
+        "fecha",
+        "estatus",
+        "requisicion",
+        "numeroOrden",
+        "comentarios",
+        "photoId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ServicePhoto": {
+      "title": "ServicePhoto",
+      "description": "Fotografía comprimida del área o máquina donde se realizará el servicio.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID del usuario creador"
+        },
+        "serviceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "ID del documento en serviceOrders al que pertenece"
+        },
+        "dataUrl": {
+          "type": "string",
+          "minLength": 20,
+          "maxLength": 250000,
+          "description": "Data URL JPEG comprimida del lugar del servicio"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Marca de tiempo de creación del servidor"
+        }
+      },
+      "required": [
+        "ownerId",
+        "serviceId",
+        "dataUrl",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/sparePartsRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/SparePartRequest" },
+      "description": "Solicitudes de refacciones del almacén."
+    },
+    "/serviceOrders/{serviceId}": {
+      "schema": { "$ref": "#/entities/ServiceOrder" },
+      "description": "Órdenes de servicio con proveedores."
+    },
+    "/servicePhotos/{photoId}": {
+      "schema": { "$ref": "#/entities/ServicePhoto" },
+      "description": "Fotografías comprimidas asociadas a órdenes de servicio."
+    }
+  }
+}
